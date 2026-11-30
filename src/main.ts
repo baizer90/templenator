@@ -1,47 +1,69 @@
-import './style.css';
-import {
-  autoThresholds,
-  blur,
-  despeckle,
-  findIslands,
-  previewTones,
-  quantize,
-  stencilMasks,
-  toGray,
-  type Gray,
-} from './core/stencil';
-import { downloadCanvas, renderSheet } from './core/export';
+import { previewTones } from './core/stencil';
+import { downloadBlob, renderSheet } from './core/export';
+import { planLayout, sheetSizeMm, type Paper } from './core/layout';
+import type { ProcessParams, ProcessResult } from './worker';
 
-const MAX_SIDE = 1600;
+// Am Handy kleiner rechnen, damit alles flüssig bleibt.
+const SMALL_DEVICE =
+  matchMedia('(max-width: 860px)').matches || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
+const MAX_SIDE = SMALL_DEVICE ? 1200 : 1600;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const start = $('start');
 const editor = $('editor');
 const fileInput = $<HTMLInputElement>('file');
 const preview = $<HTMLCanvasElement>('preview');
+const overlay = $<HTMLCanvasElement>('cropOverlay');
 const sheetsEl = $('sheets');
 const thresholdsEl = $('thresholds');
 const downloadsEl = $('downloads');
 const orderEl = $('order');
+const busyEl = $('busy');
+const pageInfo = $('pageInfo');
+const pdfBtn = $<HTMLButtonElement>('pdf');
 
-const sliders = {
+const inputs = {
   brightness: $<HTMLInputElement>('brightness'),
   contrast: $<HTMLInputElement>('contrast'),
   smooth: $<HTMLInputElement>('smooth'),
   levels: $<HTMLInputElement>('levels'),
   speck: $<HTMLInputElement>('speck'),
+  widthCm: $<HTMLInputElement>('widthCm'),
+  bridges: $<HTMLInputElement>('bridges'),
+  bridgeMm: $<HTMLInputElement>('bridgeMm'),
+  paper: $<HTMLSelectElement>('paper'),
 };
-const islandsBox = $<HTMLInputElement>('islands');
 
-interface State {
-  source: ImageData | null;
-  gray: Gray | null;
-  thresholds: number[];
-  view: 'result' | 'original';
-  masks: Uint8Array[];
-  islands: { islands: Uint8Array; count: number }[];
+// ---------- Hintergrund-Rechner ----------
+
+const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+let nextId = 1;
+const waiting = new Map<number, (msg: any) => void>();
+worker.onmessage = (e) => {
+  const cb = waiting.get(e.data.id);
+  waiting.delete(e.data.id);
+  if (e.data.type === 'error') {
+    console.error(e.data.message);
+    alert('Da ist etwas schiefgelaufen: ' + e.data.message);
+  }
+  cb?.(e.data);
+};
+function ask<T>(msg: Record<string, unknown>, transfer: Transferable[] = []): Promise<T> {
+  const id = nextId++;
+  return new Promise((resolve) => {
+    waiting.set(id, resolve as (m: unknown) => void);
+    worker.postMessage({ ...msg, id }, transfer);
+  });
 }
-const state: State = { source: null, gray: null, thresholds: [], view: 'result', masks: [], islands: [] };
+
+// ---------- Zustand ----------
+
+let original: ImageData | null = null; // geladenes Bild (verkleinert)
+let crop: { x: number; y: number; w: number; h: number } | null = null;
+let current: ImageData | null = null; // zugeschnittenes Bild, mit dem gerechnet wird
+let result: ProcessResult | null = null;
+let thresholds: number[] | null = null;
+let view: 'result' | 'original' = 'result';
 
 // ---------- Bild laden ----------
 
@@ -59,22 +81,22 @@ function loadFile(file: File) {
     const ctx = c.getContext('2d')!;
     ctx.drawImage(img, 0, 0, w, h);
     URL.revokeObjectURL(url);
-    state.source = ctx.getImageData(0, 0, w, h);
+    original = ctx.getImageData(0, 0, w, h);
+    crop = null;
+    thresholds = null;
     start.hidden = true;
     editor.hidden = false;
-    prepare(true);
+    applyCrop();
   };
   img.onerror = () => alert('Dieses Bild konnte nicht geöffnet werden.');
   img.src = url;
 }
 
 fileInput.addEventListener('change', () => fileInput.files?.[0] && loadFile(fileInput.files[0]));
-for (const ev of ['dragover', 'dragenter']) {
-  document.addEventListener(ev, (e) => {
-    e.preventDefault();
-    start.classList.add('over');
-  });
-}
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  start.classList.add('over');
+});
 document.addEventListener('dragleave', () => start.classList.remove('over'));
 document.addEventListener('drop', (e) => {
   e.preventDefault();
@@ -87,24 +109,155 @@ $('newImage').addEventListener('click', () => {
   fileInput.click();
 });
 
-// ---------- Verarbeitung ----------
+// ---------- Zuschneiden ----------
 
-/** Graustufenbild neu berechnen (bei Helligkeit, Kontrast, Glätten). */
-function prepare(resetThresholds: boolean) {
-  const src = state.source;
-  if (!src) return;
-  const gray = toGray(src.data, src.width, src.height, +sliders.brightness.value, +sliders.contrast.value);
-  state.gray = blur(gray, +sliders.smooth.value);
-  if (resetThresholds || state.thresholds.length !== +sliders.levels.value - 1) {
-    state.thresholds = autoThresholds(state.gray, +sliders.levels.value);
-    buildThresholdSliders();
+async function applyCrop() {
+  if (!original) return;
+  const r = crop ?? { x: 0, y: 0, w: original.width, h: original.height };
+  const c = document.createElement('canvas');
+  c.width = original.width;
+  c.height = original.height;
+  c.getContext('2d')!.putImageData(original, 0, 0);
+  const out = document.createElement('canvas');
+  out.width = r.w;
+  out.height = r.h;
+  const octx = out.getContext('2d')!;
+  octx.drawImage(c, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+  current = octx.getImageData(0, 0, r.w, r.h);
+  const copy = new Uint8ClampedArray(current.data);
+  await ask({ type: 'image', data: copy, width: r.w, height: r.h }, [copy.buffer]);
+  thresholds = null;
+  run();
+}
+
+let cropping = false;
+let drag: { x0: number; y0: number; x1: number; y1: number } | null = null;
+
+function enterCrop() {
+  if (!original) return;
+  cropping = true;
+  setView('original');
+  preview.width = original.width;
+  preview.height = original.height;
+  preview.getContext('2d')!.putImageData(original, 0, 0);
+  overlay.width = original.width;
+  overlay.height = original.height;
+  overlay.hidden = false;
+  drag = crop ? { x0: crop.x, y0: crop.y, x1: crop.x + crop.w, y1: crop.y + crop.h } : null;
+  drawOverlay();
+  $('cropActions').hidden = false;
+}
+function leaveCrop() {
+  cropping = false;
+  overlay.hidden = true;
+  $('cropActions').hidden = true;
+  setView('result');
+}
+function drawOverlay() {
+  const ctx = overlay.getContext('2d')!;
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  if (!drag) return;
+  const x = Math.min(drag.x0, drag.x1);
+  const y = Math.min(drag.y0, drag.y1);
+  const w = Math.abs(drag.x1 - drag.x0);
+  const h = Math.abs(drag.y1 - drag.y0);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, 0, overlay.width, overlay.height);
+  ctx.clearRect(x, y, w, h);
+  ctx.strokeStyle = '#ff3333';
+  ctx.lineWidth = Math.max(2, overlay.width / 300);
+  ctx.strokeRect(x, y, w, h);
+}
+function toImageCoords(e: PointerEvent) {
+  const r = overlay.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(overlay.width, ((e.clientX - r.left) / r.width) * overlay.width)),
+    y: Math.max(0, Math.min(overlay.height, ((e.clientY - r.top) / r.height) * overlay.height)),
+  };
+}
+overlay.addEventListener('pointerdown', (e) => {
+  overlay.setPointerCapture(e.pointerId);
+  const p = toImageCoords(e);
+  drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+  drawOverlay();
+});
+overlay.addEventListener('pointermove', (e) => {
+  if (!drag || !overlay.hasPointerCapture(e.pointerId)) return;
+  const p = toImageCoords(e);
+  drag.x1 = p.x;
+  drag.y1 = p.y;
+  requestAnimationFrame(drawOverlay);
+});
+$('cropStart').addEventListener('click', enterCrop);
+$('cropCancel').addEventListener('click', leaveCrop);
+$('cropApply').addEventListener('click', () => {
+  if (drag && Math.abs(drag.x1 - drag.x0) > 20 && Math.abs(drag.y1 - drag.y0) > 20) {
+    crop = {
+      x: Math.round(Math.min(drag.x0, drag.x1)),
+      y: Math.round(Math.min(drag.y0, drag.y1)),
+      w: Math.round(Math.abs(drag.x1 - drag.x0)),
+      h: Math.round(Math.abs(drag.y1 - drag.y0)),
+    };
   }
-  compute();
+  leaveCrop();
+  applyCrop();
+});
+$('cropReset').addEventListener('click', () => {
+  crop = null;
+  if (cropping) leaveCrop();
+  applyCrop();
+});
+
+// ---------- Rechnen ----------
+
+function params(): ProcessParams {
+  const levelCount = +inputs.levels.value;
+  return {
+    brightness: +inputs.brightness.value,
+    contrast: +inputs.contrast.value,
+    smooth: +inputs.smooth.value,
+    levelCount,
+    thresholds: thresholds && thresholds.length === levelCount - 1 ? thresholds : null,
+    speck: +inputs.speck.value,
+    bridges: inputs.bridges.checked,
+    bridgeMm: +inputs.bridgeMm.value,
+    widthMm: widthMm(),
+  };
+}
+function widthMm() {
+  const v = +inputs.widthCm.value;
+  return Math.max(50, Math.min(5000, (isFinite(v) && v > 0 ? v : 40) * 10));
+}
+
+// Immer nur eine Rechnung gleichzeitig; neue Wünsche ersetzen wartende.
+let running = false;
+let again = false;
+async function run() {
+  if (!current) return;
+  if (running) {
+    again = true;
+    return;
+  }
+  running = true;
+  busyEl.hidden = false;
+  do {
+    again = false;
+    const p = params();
+    const res = await ask<ProcessResult>({ type: 'process', params: p });
+    if (res.type !== 'process') break;
+    const hadThresholds = thresholds?.length === res.thresholds.length;
+    thresholds = res.thresholds;
+    if (!hadThresholds) buildThresholdSliders();
+    result = res;
+    if (!again) render();
+  } while (again);
+  busyEl.hidden = true;
+  running = false;
 }
 
 function buildThresholdSliders() {
   thresholdsEl.innerHTML = '';
-  state.thresholds.forEach((t, i) => {
+  (thresholds ?? []).forEach((t, i) => {
     const label = document.createElement('label');
     label.textContent = `Grenze ${i + 1} `;
     const out = document.createElement('output');
@@ -115,135 +268,201 @@ function buildThresholdSliders() {
     input.max = '254';
     input.value = String(t);
     input.addEventListener('input', () => {
-      state.thresholds[i] = +input.value;
+      if (!thresholds) return;
+      thresholds[i] = +input.value;
       out.textContent = input.value;
-      schedule(compute);
+      run();
     });
     label.append(out, input);
     thresholdsEl.append(label);
   });
 }
 
-function compute() {
-  const g = state.gray;
-  if (!g) return;
-  const levelCount = state.thresholds.length + 1;
-  const levels = despeckle(quantize(g, state.thresholds), g.width, g.height, +sliders.speck.value);
-  state.masks = stencilMasks(levels, levelCount);
-  state.islands = state.masks.map((m) => findIslands(m, g.width, g.height));
-  drawPreview(levels, levelCount);
-  drawSheets();
-}
-
 // ---------- Anzeige ----------
 
-let lastLevels: Uint8Array | null = null;
-let lastLevelCount = 0;
-
-function drawPreview(levels: Uint8Array, levelCount: number) {
-  lastLevels = levels;
-  lastLevelCount = levelCount;
-  const src = state.source!;
-  preview.width = src.width;
-  preview.height = src.height;
-  const ctx = preview.getContext('2d')!;
-  if (state.view === 'original') {
-    ctx.putImageData(src, 0, 0);
-  } else {
-    const tones = previewTones(levelCount);
-    const img = ctx.createImageData(src.width, src.height);
-    for (let i = 0; i < levels.length; i++) {
-      const v = tones[levels[i]];
-      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
-      img.data[i * 4 + 3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-  }
-  orderEl.textContent =
-    `So sprühst du: Zuerst die ganze Fläche im hellsten Ton, dann Schablone 1 bis ${levelCount - 1} ` +
-    `nacheinander, jeweils dunkler. Richte jede Schablone an den Passermarken in den Ecken aus.`;
+function setView(v: typeof view) {
+  view = v;
+  document.querySelectorAll('.tabs button').forEach((b) => {
+    b.setAttribute('aria-selected', String((b as HTMLElement).dataset.view === v));
+  });
+  if (!cropping) drawPreview();
 }
 
-function drawSheets() {
-  const g = state.gray!;
+function drawPreview() {
+  if (!current) return;
+  preview.width = current.width;
+  preview.height = current.height;
+  const ctx = preview.getContext('2d')!;
+  if (view === 'original' || !result) {
+    ctx.putImageData(current, 0, 0);
+    return;
+  }
+  const tones = previewTones(result.levelCount);
+  const img = ctx.createImageData(result.width, result.height);
+  const d = img.data;
+  for (let i = 0; i < result.sprayed.length; i++) {
+    const v = tones[result.sprayed[i]];
+    d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+    d[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function render() {
+  if (!result) return;
+  drawPreview();
+  const n = result.masks.length;
+  orderEl.textContent =
+    `So sprühst du: zuerst die ganze Fläche im hellsten Ton, dann Schablone 1 bis ${n}, jeweils dunkler. ` +
+    `Die Vorschau zeigt das Ergebnis inklusive Stegen.`;
   sheetsEl.innerHTML = '';
   downloadsEl.innerHTML = '';
-  const total = state.masks.length;
-  state.masks.forEach((mask, i) => {
-    const { islands, count } = state.islands[i];
-    const sheet = renderSheet({ mask, width: g.width, height: g.height, index: i + 1, total, islands }, islandsBox.checked);
+  result.masks.forEach((mask, i) => {
     const fig = document.createElement('figure');
-    sheet.className = 'sheet';
+    fig.append(thumbnail(mask, result!.bridgePixels[i], result!.islandMaps[i], result!.width, result!.height));
     const cap = document.createElement('figcaption');
-    cap.innerHTML =
-      `<strong>Schablone ${i + 1}</strong> ` +
-      (count === 0
-        ? '<span class="ok">keine Inseln</span>'
-        : `<span class="warn">${count === 1 ? '1 Insel fällt' : `${count} Inseln fallen`} beim Ausschneiden heraus</span>`);
-    fig.append(sheet, cap);
+    const left = result!.islandsAfter[i];
+    const bridges = result!.bridgeCounts[i];
+    let status: string;
+    if (left > 0) status = `<span class="warn">${left === 1 ? '1 Insel fällt' : `${left} Inseln fallen`} heraus</span>`;
+    else if (bridges > 0) status = `<span class="ok">${bridges} ${bridges === 1 ? 'Steg' : 'Stege'}, hält zusammen</span>`;
+    else status = '<span class="ok">hält zusammen</span>';
+    cap.innerHTML = `<strong>Schablone ${i + 1}</strong> · ${status}`;
+    fig.append(cap);
     sheetsEl.append(fig);
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = `Schablone ${i + 1} als PNG`;
-    btn.addEventListener('click', () => download(i));
-    downloadsEl.append(btn);
+    const svg = button(`SVG ${i + 1}`, () => downloadSvg(i));
+    const png = button(`PNG ${i + 1}`, () => downloadPng(i));
+    downloadsEl.append(svg, png);
   });
-  const all = document.createElement('button');
-  all.type = 'button';
-  all.className = 'primary';
-  all.textContent = 'Alle Schablonen herunterladen';
-  all.addEventListener('click', async () => {
-    for (let i = 0; i < state.masks.length; i++) {
-      await download(i);
-      await new Promise((r) => setTimeout(r, 300));
-    }
-  });
-  downloadsEl.prepend(all);
+  updatePageInfo();
 }
 
-function download(i: number) {
-  const g = state.gray!;
-  // Im Download keine roten Markierungen: sauberes Schwarz-Weiß zum Drucken.
+function button(text: string, onClick: () => void) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn btn-ghost';
+  b.textContent = text;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/** Verkleinerte Vorschau einer Schablone: schwarz = ausschneiden, rot = Steg, gelb = fällt heraus. */
+function thumbnail(mask: Uint8Array, bridge: Uint8Array, islands: Uint8Array, w: number, h: number) {
+  const maxW = 420;
+  const s = Math.min(1, maxW / w);
+  const tw = Math.max(1, Math.round(w * s));
+  const th = Math.max(1, Math.round(h * s));
+  const c = document.createElement('canvas');
+  c.width = tw;
+  c.height = th;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(tw, th);
+  const d = img.data;
+  for (let y = 0; y < th; y++) {
+    const sy = Math.min(h - 1, Math.floor(y / s));
+    for (let x = 0; x < tw; x++) {
+      const sx = Math.min(w - 1, Math.floor(x / s));
+      // Stege in der Umgebung sichtbar machen, auch wenn sie dünner als ein Vorschaupixel sind.
+      let isBridge = false;
+      const step = Math.ceil(1 / s);
+      for (let yy = sy; yy < Math.min(h, sy + step) && !isBridge; yy++) {
+        for (let xx = sx; xx < Math.min(w, sx + step); xx++) if (bridge[yy * w + xx]) { isBridge = true; break; }
+      }
+      const k = sy * w + sx;
+      let r = 255, g = 255, b = 255;
+      if (isBridge) [r, g, b] = [255, 51, 51];
+      else if (islands[k]) [r, g, b] = [255, 196, 0];
+      else if (mask[k]) r = g = b = 0;
+      const o = (y * tw + x) * 4;
+      d[o] = r;
+      d[o + 1] = g;
+      d[o + 2] = b;
+      d[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+function updatePageInfo() {
+  if (!result) return;
+  const [tw, th] = sheetSizeMm(result.width, result.height, widthMm());
+  const layout = planLayout(tw, th, inputs.paper.value as Paper);
+  const n = result.masks.length;
+  pageInfo.textContent =
+    `Motiv ${(widthMm() / 10).toFixed(0)} × ${((widthMm() * result.height) / result.width / 10).toFixed(0)} cm. ` +
+    `Pro Schablone ${layout.pages} ${layout.pages === 1 ? 'Blatt' : 'Blätter'} ${layout.paper} ` +
+    `${layout.landscape ? 'quer' : 'hoch'}, insgesamt ${layout.pages * n + 1} Seiten mit Anleitung.`;
+}
+
+// ---------- Export ----------
+
+async function downloadPdf() {
+  if (!result) return;
+  pdfBtn.disabled = true;
+  const old = pdfBtn.textContent;
+  pdfBtn.textContent = 'PDF wird erstellt …';
+  try {
+    const res = await ask<{ type: string; bytes: Uint8Array }>({
+      type: 'pdf',
+      paper: inputs.paper.value,
+      widthMm: widthMm(),
+    });
+    if (res.type === 'pdf') {
+      downloadBlob(new Blob([res.bytes as BlobPart], { type: 'application/pdf' }), 'templenator-schablonen.pdf');
+    }
+  } finally {
+    pdfBtn.disabled = false;
+    pdfBtn.textContent = old;
+  }
+}
+
+async function downloadSvg(i: number) {
+  if (!result) return;
+  const res = await ask<{ type: string; svg: string }>({ type: 'svg', index: i, widthMm: widthMm() });
+  if (res.type === 'svg') {
+    downloadBlob(new Blob([res.svg], { type: 'image/svg+xml' }), `templenator-schablone-${i + 1}-von-${result.masks.length}.svg`);
+  }
+}
+
+function downloadPng(i: number) {
+  if (!result) return;
   const sheet = renderSheet(
-    { mask: state.masks[i], width: g.width, height: g.height, index: i + 1, total: state.masks.length },
+    { mask: result.masks[i], width: result.width, height: result.height, index: i + 1, total: result.masks.length },
     false,
   );
-  return downloadCanvas(sheet, `templenator-schablone-${i + 1}-von-${state.masks.length}.png`);
+  sheet.toBlob((blob) => blob && downloadBlob(blob, `templenator-schablone-${i + 1}-von-${result!.masks.length}.png`), 'image/png');
 }
 
-// ---------- Bedienelemente ----------
+pdfBtn.addEventListener('click', downloadPdf);
 
-let pending = 0;
-function schedule(fn: () => void) {
-  cancelAnimationFrame(pending);
-  pending = requestAnimationFrame(fn);
-}
+// ---------- Bedienelemente verbinden ----------
 
-function bindOutput(input: HTMLInputElement, outId: string) {
-  const out = $(outId);
+document.querySelectorAll<HTMLOutputElement>('output[data-for]').forEach((out) => {
+  const input = inputs[out.dataset.for as keyof typeof inputs] as HTMLInputElement;
   const sync = () => (out.textContent = input.value);
   sync();
   input.addEventListener('input', sync);
-}
-bindOutput(sliders.brightness, 'brightnessOut');
-bindOutput(sliders.contrast, 'contrastOut');
-bindOutput(sliders.smooth, 'smoothOut');
-bindOutput(sliders.levels, 'levelsOut');
-bindOutput(sliders.speck, 'speckOut');
+});
 
-for (const s of [sliders.brightness, sliders.contrast, sliders.smooth]) {
-  s.addEventListener('input', () => schedule(() => prepare(false)));
+for (const el of [inputs.brightness, inputs.contrast, inputs.smooth, inputs.speck, inputs.bridgeMm]) {
+  el.addEventListener('input', run);
 }
-sliders.levels.addEventListener('input', () => schedule(() => prepare(true)));
-sliders.speck.addEventListener('input', () => schedule(compute));
-islandsBox.addEventListener('change', () => state.gray && drawSheets());
-$('auto').addEventListener('click', () => prepare(true));
-
+inputs.bridges.addEventListener('change', run);
+inputs.widthCm.addEventListener('change', run);
+inputs.levels.addEventListener('input', () => {
+  thresholds = null;
+  run();
+});
+inputs.paper.addEventListener('change', updatePageInfo);
+$('auto').addEventListener('click', () => {
+  thresholds = null;
+  run();
+});
 document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => {
   b.addEventListener('click', () => {
-    state.view = b.dataset.view as State['view'];
-    document.querySelectorAll('.tabs button').forEach((o) => o.setAttribute('aria-selected', String(o === b)));
-    if (lastLevels) drawPreview(lastLevels, lastLevelCount);
+    if (cropping) leaveCrop();
+    setView(b.dataset.view as typeof view);
   });
 });

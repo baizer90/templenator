@@ -4,52 +4,97 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Templenator zerlegt ein Foto in mehrere Sprühschablonen. Alles läuft lokal im Browser, nichts wird hochgeladen." />
+    <meta name="theme-color" content="#ff3333" />
     <title>Templenator</title>
   </head>
   <body>
-    <header>
-      <h1>Templenator</h1>
-      <p class="tagline">Foto rein, Schablonen raus. Alles bleibt auf deinem Gerät.</p>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="Templenator, Startseite">Templenator<span class="bang">!</span></a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menü öffnen">
+        <span></span><span></span><span></span>
+      </button>
     </header>
+    <nav id="site-nav" class="site-nav" hidden>
+      <a href="./" aria-current="page">App</a>
+      <a href="./#anleitung">Anleitung</a>
+      <a href="https://github.com/baizer90/templenator">Quellcode</a>
+      <a href="./impressum.html">Impressum</a>
+      <a href="./datenschutz.html">Datenschutz</a>
+    </nav>
 
     <main>
+      <section class="intro">
+        <h1>Foto rein. Schablonen raus.</h1>
+        <p>
+          Templenator zerlegt dein Foto in mehrere Sprühschablonen, mit Stegen, Passermarken und Druckvorlagen
+          auf A4 oder A3. <strong>Alles bleibt auf deinem Gerät</strong>, nichts wird hochgeladen.
+        </p>
+      </section>
+
       <section id="start" class="drop">
         <p><strong>Foto hierher ziehen</strong> oder</p>
-        <label class="button">
+        <label class="btn btn-red">
           Foto auswählen
           <input id="file" type="file" accept="image/*" hidden />
         </label>
-        <p class="hint">Tipp: Porträts mit klarem Licht und ruhigem Hintergrund klappen am besten.</p>
+        <p class="hint">Porträts mit klarem Licht und ruhigem Hintergrund klappen am besten.</p>
       </section>
 
       <section id="editor" hidden>
         <aside class="controls">
-          <fieldset>
-            <legend>1. Bild vorbereiten</legend>
-            <label>Helligkeit <output id="brightnessOut">0</output>
-              <input id="brightness" type="range" min="-100" max="100" value="0" /></label>
-            <label>Kontrast <output id="contrastOut">0</output>
-              <input id="contrast" type="range" min="-100" max="100" value="20" /></label>
-            <label>Glätten <output id="smoothOut">2</output>
-              <input id="smooth" type="range" min="0" max="10" value="2" /></label>
-          </fieldset>
+          <details open>
+            <summary>1. Zuschneiden</summary>
+            <p class="hint" id="cropHint">Bildausschnitt im großen Bild mit Finger oder Maus aufziehen.</p>
+            <div class="row">
+              <button id="cropStart" type="button" class="btn">Ausschnitt wählen</button>
+              <button id="cropReset" type="button" class="btn btn-ghost">Ganzes Bild</button>
+            </div>
+            <div class="row" id="cropActions" hidden>
+              <button id="cropApply" type="button" class="btn btn-red">Übernehmen</button>
+              <button id="cropCancel" type="button" class="btn btn-ghost">Abbrechen</button>
+            </div>
+          </details>
 
-          <fieldset>
-            <legend>2. Ebenen</legend>
-            <label>Anzahl Tonstufen <output id="levelsOut">3</output>
+          <details open>
+            <summary>2. Bild vorbereiten</summary>
+            <label>Helligkeit <output data-for="brightness"></output>
+              <input id="brightness" type="range" min="-100" max="100" value="0" /></label>
+            <label>Kontrast <output data-for="contrast"></output>
+              <input id="contrast" type="range" min="-100" max="100" value="20" /></label>
+            <label>Glätten <output data-for="smooth"></output>
+              <input id="smooth" type="range" min="0" max="10" value="2" /></label>
+          </details>
+
+          <details open>
+            <summary>3. Ebenen</summary>
+            <label>Anzahl Tonstufen <output data-for="levels"></output>
               <input id="levels" type="range" min="2" max="5" value="3" /></label>
             <div id="thresholds"></div>
-            <button id="auto" type="button" class="secondary">Schwellen automatisch setzen</button>
-            <label>Kleine Flecken entfernen <output id="speckOut">40</output>
+            <button id="auto" type="button" class="btn btn-ghost">Grenzen automatisch setzen</button>
+            <label>Kleine Flecken entfernen <output data-for="speck"></output>
               <input id="speck" type="range" min="0" max="400" step="10" value="40" /></label>
-          </fieldset>
+          </details>
 
-          <fieldset>
-            <legend>3. Herunterladen</legend>
-            <label class="check"><input id="islands" type="checkbox" checked /> Inseln rot markieren</label>
+          <details open>
+            <summary>4. Größe und Stege</summary>
+            <label>Breite des Motivs in cm
+              <input id="widthCm" type="number" min="5" max="500" step="1" value="40" inputmode="numeric" /></label>
+            <label class="check"><input id="bridges" type="checkbox" checked /> Stege automatisch setzen</label>
+            <label>Stegbreite in mm <output data-for="bridgeMm"></output>
+              <input id="bridgeMm" type="range" min="1" max="10" step="0.5" value="3" /></label>
+            <p class="hint">Stege halten Teile fest, die sonst beim Ausschneiden herausfallen. Wo möglich, liegen sie
+              dort, wo die nächste Schablone ohnehin dunkler sprüht. Dann sieht man sie im fertigen Bild nicht.</p>
+          </details>
+
+          <details open>
+            <summary>5. Herunterladen</summary>
+            <label>Papier
+              <select id="paper"><option value="A4" selected>A4</option><option value="A3">A3</option></select></label>
+            <p class="hint" id="pageInfo"></p>
+            <button id="pdf" type="button" class="btn btn-red btn-block">PDF zum Drucken (alle Schablonen)</button>
             <div id="downloads"></div>
-            <button id="newImage" type="button" class="secondary">Anderes Foto</button>
-          </fieldset>
+            <button id="newImage" type="button" class="btn btn-ghost btn-block">Anderes Foto</button>
+          </details>
         </aside>
 
         <section class="views">
@@ -57,17 +102,39 @@
             <button type="button" role="tab" data-view="result" aria-selected="true">Ergebnis</button>
             <button type="button" role="tab" data-view="original" aria-selected="false">Original</button>
           </div>
-          <canvas id="preview"></canvas>
+          <div class="stage">
+            <canvas id="preview"></canvas>
+            <canvas id="cropOverlay" hidden></canvas>
+            <div id="busy" class="busy" hidden>rechnet …</div>
+          </div>
           <p class="hint" id="order"></p>
           <h2>Schablonen</h2>
+          <p class="legend"><span class="swatch cut"></span> ausschneiden <span class="swatch bridge"></span> Steg
+            <span class="swatch island"></span> fällt heraus</p>
           <div id="sheets" class="sheets"></div>
         </section>
       </section>
+
+      <section id="anleitung" class="prose">
+        <h2>So geht's</h2>
+        <ol>
+          <li>Foto laden und den Ausschnitt wählen.</li>
+          <li>Helligkeit, Kontrast und Anzahl der Tonstufen einstellen, bis dir das Ergebnis gefällt.</li>
+          <li>Motivbreite eingeben und das PDF auf A4 oder A3 drucken, mit 100 % (nicht „An Seite anpassen“).</li>
+          <li>Blätter an den gestrichelten Linien überlappen, zusammenkleben und die schwarzen Flächen ausschneiden.</li>
+          <li>Zuerst die ganze Fläche im hellsten Ton sprühen, dann Schablone 1, 2 … immer dunkler. Jede Schablone an
+            den Passermarken in den Ecken ausrichten.</li>
+        </ol>
+        <p>Für Schneideplotter und Laser gibt es jede Schablone auch als SVG in echter Größe.</p>
+      </section>
     </main>
 
-    <footer>
-      <p>Templenator ist freie Software (GPL-3.0). Prototyp 1, nur zum Testen.</p>
+    <footer class="site-footer">
+      <p>Templenator ist freie Software (GPL-3.0) · Testversion</p>
+      <p><a href="./impressum.html">Impressum</a> · <a href="./datenschutz.html">Datenschutz</a> ·
+        <a href="https://github.com/baizer90/templenator">Quellcode</a></p>
     </footer>
+    <script type="module" src="/src/nav.ts"></script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

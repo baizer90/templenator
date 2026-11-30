@@ -2,16 +2,18 @@
 
 Templenator zerlegt ein Foto in mehrere Sprühschablonen (Stencils) für Streetart und Kunst. Alles läuft lokal im Browser: Es wird kein Bild hochgeladen.
 
-**Stand:** Prototyp 1, nur zum Testen.
+**Stand:** Prototyp 2, Testversion. Online: https://baizer90.github.io/templenator/
 
-## Was Prototyp 1 kann
+## Was die App kann
 
-- Foto laden (auswählen oder hineinziehen)
+- Foto laden (auswählen oder hineinziehen) und zuschneiden
 - Helligkeit, Kontrast und Glätten einstellen
 - 2 bis 5 Tonstufen, Grenzen automatisch oder per Schieberegler
 - Kleine Flecken entfernen, damit sich alles schneiden lässt
-- Inseln erkennen und rot markieren (Teile, die beim Ausschneiden herausfallen würden)
-- Jede Schablone als PNG mit Passermarken herunterladen
+- Stege automatisch setzen, bevorzugt dort, wo die nächste Schablone ohnehin dunkler sprüht
+- PDF in echter Größe, gekachelt auf A4 oder A3, mit Überlappung, Passermarken, Blattnamen und 50-mm-Prüfbalken
+- SVG in echter Größe (mm) für Schneideplotter und Laser, PNG zum schnellen Ansehen
+- Rechnet im Hintergrund (Web Worker), am Handy mit kleinerer Arbeitsauflösung
 
 ## So sprühst du
 
@@ -28,8 +30,8 @@ npm test        # Tests
 npm run build   # fertige Seite in dist/
 ```
 
-Die Bildverarbeitung steckt in `src/core/stencil.ts` (ohne Browser-Abhängigkeiten, getestet in `tests/`). Jeder Push auf `main` wird automatisch auf GitHub Pages veröffentlicht.
+Die Bildverarbeitung steckt in `src/core/` (Ebenen, Stege, Vektorisierung, PDF) (ohne Browser-Abhängigkeiten, getestet in `tests/`). Jeder Push auf `main` wird automatisch auf GitHub Pages veröffentlicht.
 
 ## Lizenz
 
-GPL-3.0-or-later, siehe [LICENSE](LICENSE).
+GPL-3.0-or-later, siehe [LICENSE](LICENSE). Verwendet [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT) und die Schrift Space Grotesk (SIL Open Font License, lokal eingebunden).
