@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Templenator zerlegt ein Foto in mehrere Sprühschablonen. Alles läuft lokal im Browser, nichts wird hochgeladen." />
+    <title>Templenator</title>
+  </head>
+  <body>
+    <header>
+      <h1>Templenator</h1>
+      <p class="tagline">Foto rein, Schablonen raus. Alles bleibt auf deinem Gerät.</p>
+    </header>
+
+    <main>
+      <section id="start" class="drop">
+        <p><strong>Foto hierher ziehen</strong> oder</p>
+        <label class="button">
+          Foto auswählen
+          <input id="file" type="file" accept="image/*" hidden />
+        </label>
+        <p class="hint">Tipp: Porträts mit klarem Licht und ruhigem Hintergrund klappen am besten.</p>
+      </section>
+
+      <section id="editor" hidden>
+        <aside class="controls">
+          <fieldset>
+            <legend>1. Bild vorbereiten</legend>
+            <label>Helligkeit <output id="brightnessOut">0</output>
+              <input id="brightness" type="range" min="-100" max="100" value="0" /></label>
+            <label>Kontrast <output id="contrastOut">0</output>
+              <input id="contrast" type="range" min="-100" max="100" value="20" /></label>
+            <label>Glätten <output id="smoothOut">2</output>
+              <input id="smooth" type="range" min="0" max="10" value="2" /></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>2. Ebenen</legend>
+            <label>Anzahl Tonstufen <output id="levelsOut">3</output>
+              <input id="levels" type="range" min="2" max="5" value="3" /></label>
+            <div id="thresholds"></div>
+            <button id="auto" type="button" class="secondary">Schwellen automatisch setzen</button>
+            <label>Kleine Flecken entfernen <output id="speckOut">40</output>
+              <input id="speck" type="range" min="0" max="400" step="10" value="40" /></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>3. Herunterladen</legend>
+            <label class="check"><input id="islands" type="checkbox" checked /> Inseln rot markieren</label>
+            <div id="downloads"></div>
+            <button id="newImage" type="button" class="secondary">Anderes Foto</button>
+          </fieldset>
+        </aside>
+
+        <section class="views">
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" data-view="result" aria-selected="true">Ergebnis</button>
+            <button type="button" role="tab" data-view="original" aria-selected="false">Original</button>
+          </div>
+          <canvas id="preview"></canvas>
+          <p class="hint" id="order"></p>
+          <h2>Schablonen</h2>
+          <div id="sheets" class="sheets"></div>
+        </section>
+      </section>
+    </main>
+
+    <footer>
+      <p>Templenator ist freie Software (GPL-3.0). Prototyp 1, nur zum Testen.</p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
