@@ -1,0 +1,19 @@
+{
+  "name": "templenator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zerlegt ein Foto lokal im Browser in mehrere Sprühschablonen-Ebenen.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1",
+    "vitest": "^4.0.18"
+  }
+}
