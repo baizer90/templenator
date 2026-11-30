@@ -17,3 +17,26 @@ if (toggle && nav) {
     }
   });
 }
+
+// Offline-Modus aktivieren (nicht in der lokalen Entwicklung).
+if ('serviceWorker' in navigator && !import.meta.env.DEV) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+// "Installieren"-Knopf, wo der Browser es anbietet (Android, Chrome, Edge).
+let installEvent: (Event & { prompt: () => Promise<void> }) | null = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e as typeof installEvent;
+  const row = document.getElementById('installRow');
+  if (row) row.hidden = false;
+});
+document.getElementById('install')?.addEventListener('click', async () => {
+  if (!installEvent) return;
+  await installEvent.prompt();
+  installEvent = null;
+  const row = document.getElementById('installRow');
+  if (row) row.hidden = true;
+});

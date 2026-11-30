@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <title>Galerie · Templenator</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="abate! Templenator, Startseite"><img src="./abate-logo.svg" alt="abate!" width="991" height="265" /></a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menü öffnen">
+        <span></span><span></span><span></span>
+      </button>
+    </header>
+    <nav id="site-nav" class="site-nav" hidden>
+      <a href="./">App</a>
+      <a href="./#anleitung">Anleitung</a>
+      <a href="./galerie.html" aria-current="page">Galerie</a>
+      <a href="https://github.com/baizer90/templenator">Quellcode</a>
+    </nav>
+    <main>
+      <section class="intro">
+        <h1>Galerie</h1>
+        <p class="lead">Gesprüht mit Templenator.</p>
+        <p>Hier zeigen wir Werke, die mit Templenator entstanden sind: auf Wänden, Leinwand, Shirts oder Pappe.</p>
+      </section>
+
+      <div id="gallery" class="gallery" aria-live="polite"></div>
+
+      <section class="prose submit">
+        <h2>Dein Werk in der Galerie</h2>
+        <p>Schick uns ein Foto deines fertigen Werks, gern auch ein Bild der Schablonen dazu. Schreib dazu:</p>
+        <ul>
+          <li>wie wir dich nennen sollen (Name, Künstlername oder Instagram, oder „anonym“),</li>
+          <li>wo und worauf du gesprüht hast (optional),</li>
+          <li>dass du die Rechte am Foto hast und mit der Veröffentlichung einverstanden bist.</li>
+        </ul>
+        <p>Bitte nur Werke an legalen Flächen oder auf eigenem Material, und keine erkennbaren Personen ohne deren Zustimmung.</p>
+        <p><a class="btn btn-red" id="submitLink" href="mailto:mueller_andreas@web.de">Werk per E-Mail schicken</a></p>
+        <p class="hint">Du kannst dein Einverständnis jederzeit per E-Mail widerrufen, dann nehmen wir das Bild wieder heraus.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Templenator ist freie Software (GPL-3.0) · Testversion</p>
+      <p><a href="./impressum.html">Impressum</a> · <a href="./datenschutz.html">Datenschutz</a> ·
+        <a href="https://github.com/baizer90/templenator">Quellcode</a></p>
+    </footer>
+    <script type="module" src="/src/nav.ts"></script>
+    <script type="module" src="/src/galerie.ts"></script>
+  </body>
+</html>

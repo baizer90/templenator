@@ -270,3 +270,24 @@ export function previewTones(levelCount: number): number[] {
   for (let i = 0; i < levelCount; i++) tones.push(Math.round(20 + (215 * i) / Math.max(1, levelCount - 1)));
   return tones;
 }
+
+/**
+ * Tonwerte strecken: die dunkelsten `lowPct` % werden schwarz, die hellsten
+ * `highPct` % weiß, dazwischen linear. Hilft bei flauen Porträtfotos.
+ */
+export function stretch(img: Gray, lowPct = 1, highPct = 1): Gray {
+  const hist = new Uint32Array(256);
+  for (const v of img.data) hist[v]++;
+  const n = img.data.length;
+  let lo = 0;
+  let acc = 0;
+  while (lo < 255 && (acc += hist[lo]) <= (n * lowPct) / 100) lo++;
+  let hi = 255;
+  acc = 0;
+  while (hi > 0 && (acc += hist[hi]) <= (n * highPct) / 100) hi--;
+  if (hi - lo < 10) return img;
+  const out = new Uint8Array(n);
+  const f = 255 / (hi - lo);
+  for (let i = 0; i < n; i++) out[i] = clamp((img.data[i] - lo) * f);
+  return { data: out, width: img.width, height: img.height };
+}

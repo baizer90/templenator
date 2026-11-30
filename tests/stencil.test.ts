@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoThresholds, despeckle, findIslands, quantize, stencilMasks, toGray, type Gray } from '../src/core/stencil';
+import { autoThresholds, despeckle, findIslands, quantize, stencilMasks, stretch, toGray, type Gray } from '../src/core/stencil';
 
 function gray(values: number[], width: number): Gray {
   return { data: Uint8Array.from(values), width, height: values.length / width };
@@ -61,5 +61,14 @@ describe('findIslands', () => {
     expect(count).toBe(1);
     expect(islands[12]).toBe(1);
     expect(islands[0]).toBe(0);
+  });
+});
+
+describe('stretch', () => {
+  it('spreizt ein flaues Bild auf den vollen Tonwertumfang', () => {
+    const img = gray(Array.from({ length: 100 }, (_, i) => 100 + i), 10);
+    const out = stretch(img, 0, 0);
+    expect(out.data[0]).toBe(0);
+    expect(out.data[99]).toBe(255);
   });
 });

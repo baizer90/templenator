@@ -14,6 +14,19 @@ Templenator zerlegt ein Foto in mehrere Sprühschablonen (Stencils) für Streeta
 - PDF in echter Größe, gekachelt auf A4 oder A3, mit Überlappung, Passermarken, Blattnamen und 50-mm-Prüfbalken
 - SVG in echter Größe (mm) für Schneideplotter und Laser, PNG zum schnellen Ansehen
 - Rechnet im Hintergrund (Web Worker), am Handy mit kleinerer Arbeitsauflösung
+- Voreinstellungen für Porträt, Logo & Schrift; Tonwerte automatisch strecken
+- Offline nutzbar und als App installierbar (Service Worker, Web-App-Manifest)
+- Galerie mit Werken aus der Community
+
+## Galerie pflegen
+
+Bild nach `public/galerie/` legen und in `public/galerie/werke.json` eintragen:
+
+```json
+[{ "bild": "galerie/mein-werk.jpg", "titel": "Oma", "von": "@kuenstlername", "ort": "Bonn, Hall of Fame", "ebenen": 3 }]
+```
+
+Nur mit schriftlichem Einverständnis der Einsenderin oder des Einsenders veröffentlichen.
 
 ## So sprühst du
 

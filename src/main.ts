@@ -32,6 +32,7 @@ const inputs = {
   bridges: $<HTMLInputElement>('bridges'),
   bridgeMm: $<HTMLInputElement>('bridgeMm'),
   paper: $<HTMLSelectElement>('paper'),
+  autoLevels: $<HTMLInputElement>('autoLevels'),
 };
 
 // ---------- Hintergrund-Rechner ----------
@@ -216,6 +217,7 @@ function params(): ProcessParams {
     brightness: +inputs.brightness.value,
     contrast: +inputs.contrast.value,
     smooth: +inputs.smooth.value,
+    autoLevels: inputs.autoLevels.checked,
     levelCount,
     thresholds: thresholds && thresholds.length === levelCount - 1 ? thresholds : null,
     speck: +inputs.speck.value,
@@ -444,12 +446,39 @@ document.querySelectorAll<HTMLOutputElement>('output[data-for]').forEach((out) =
   const sync = () => (out.textContent = input.value);
   sync();
   input.addEventListener('input', sync);
+  input.addEventListener('sync', sync);
 });
 
 for (const el of [inputs.brightness, inputs.contrast, inputs.smooth, inputs.speck, inputs.bridgeMm]) {
   el.addEventListener('input', run);
 }
 inputs.bridges.addEventListener('change', run);
+inputs.autoLevels.addEventListener('change', run);
+
+// ---------- Voreinstellungen ----------
+
+const PRESETS: Record<string, Partial<Record<'brightness' | 'contrast' | 'smooth' | 'levels' | 'speck', number>> & { autoLevels: boolean }> = {
+  // Gesichter: flaue Fotos strecken, Haut glätten, 4 Stufen für Licht, Halbschatten, Schatten, Tiefen
+  portrait: { brightness: 0, contrast: 15, smooth: 3, levels: 4, speck: 80, autoLevels: true },
+  // Logos und Schrift: harte Kanten, zwei Stufen
+  logo: { brightness: 0, contrast: 60, smooth: 1, levels: 2, speck: 20, autoLevels: true },
+  standard: { brightness: 0, contrast: 20, smooth: 2, levels: 3, speck: 40, autoLevels: false },
+};
+document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => {
+  b.addEventListener('click', () => {
+    const preset = PRESETS[b.dataset.preset!];
+    for (const key of ['brightness', 'contrast', 'smooth', 'levels', 'speck'] as const) {
+      const v = preset[key];
+      if (v === undefined) continue;
+      inputs[key].value = String(v);
+      inputs[key].dispatchEvent(new Event('sync'));
+    }
+    inputs.autoLevels.checked = preset.autoLevels;
+    document.querySelectorAll('[data-preset]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    thresholds = null;
+    run();
+  });
+});
 inputs.widthCm.addEventListener('change', run);
 inputs.levels.addEventListener('input', () => {
   thresholds = null;
