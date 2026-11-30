@@ -1,6 +1,6 @@
 // Rechnet im Hintergrund, damit die Oberfläche (vor allem am Handy) flüssig bleibt.
 
-import { autoThresholds, blur, despeckle, findIslands, quantize, stencilMasks, toGray, type Gray } from './core/stencil';
+import { autoThresholds, blur, despeckle, findIslands, quantize, stencilMasks, stretch, toGray, type Gray } from './core/stencil';
 import { addBridges } from './core/bridges';
 import { vectorize } from './core/vector';
 import { buildPdf, buildSvg, type Paper, type SheetVector } from './core/pdf';
@@ -9,6 +9,8 @@ export interface ProcessParams {
   brightness: number;
   contrast: number;
   smooth: number;
+  /** Tonwerte vor dem Teilen automatisch strecken. */
+  autoLevels: boolean;
   levelCount: number;
   thresholds: number[] | null; // null = automatisch
   speck: number;
@@ -83,9 +85,10 @@ ctx.onmessage = async (e) => {
 function process(id: number, p: ProcessParams): ProcessResult {
   if (!source) throw new Error('Kein Bild geladen');
   const { width, height } = source;
-  const key = `${p.brightness}|${p.contrast}|${p.smooth}`;
+  const key = `${p.brightness}|${p.contrast}|${p.smooth}|${p.autoLevels}`;
   if (!gray || key !== grayKey) {
-    gray = blur(toGray(source.data, width, height, p.brightness, p.contrast), p.smooth);
+    const g = toGray(source.data, width, height, p.brightness, p.contrast);
+    gray = blur(p.autoLevels ? stretch(g) : g, p.smooth);
     grayKey = key;
   }
   const thresholds =

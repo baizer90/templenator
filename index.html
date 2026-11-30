@@ -5,11 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Templenator zerlegt ein Foto in mehrere Sprühschablonen. Alles läuft lokal im Browser, nichts wird hochgeladen." />
     <meta name="theme-color" content="#ff3333" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
     <title>Templenator</title>
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="./" aria-label="abate! Templenator, Startseite"><img src="./abate-logo.png" alt="abate!" width="800" height="220" /></a>
+      <a class="brand" href="./" aria-label="abate! Templenator, Startseite"><img src="./abate-logo.svg" alt="abate!" width="991" height="265" /></a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menü öffnen">
         <span></span><span></span><span></span>
       </button>
@@ -17,6 +20,7 @@
     <nav id="site-nav" class="site-nav" hidden>
       <a href="./" aria-current="page">App</a>
       <a href="./#anleitung">Anleitung</a>
+      <a href="./galerie.html">Galerie</a>
       <a href="https://github.com/baizer90/templenator">Quellcode</a>
     </nav>
 
@@ -56,6 +60,13 @@
 
           <details open>
             <summary>2. Bild vorbereiten</summary>
+            <p class="hint">Voreinstellung</p>
+            <div class="presets" role="group" aria-label="Voreinstellung">
+              <button type="button" class="btn btn-ghost" data-preset="portrait">Porträt</button>
+              <button type="button" class="btn btn-ghost" data-preset="logo">Logo &amp; Schrift</button>
+              <button type="button" class="btn btn-ghost" data-preset="standard">Standard</button>
+            </div>
+            <label class="check"><input id="autoLevels" type="checkbox" /> Tonwerte automatisch strecken</label>
             <label>Helligkeit <output data-for="brightness"></output>
               <input id="brightness" type="range" min="-100" max="100" value="0" /></label>
             <label>Kontrast <output data-for="contrast"></output>
@@ -125,6 +136,16 @@
             den Passermarken in den Ecken ausrichten.</li>
         </ol>
         <p>Für Schneideplotter und Laser gibt es jede Schablone auch als SVG in echter Größe.</p>
+        <p><strong>Tipp für Gesichter:</strong> Wähle oben „Porträt“. Das streckt die Tonwerte, glättet Hautflächen
+          und teilt in 4 Stufen. Danach die Grenzen von Hand feinjustieren, bis Augen und Mund klar erkennbar sind.</p>
+
+        <h2>Als App aufs Handy</h2>
+        <p>Templenator funktioniert nach dem ersten Besuch auch ohne Internet.</p>
+        <p id="installRow" hidden><button id="install" type="button" class="btn btn-red">Templenator installieren</button></p>
+        <ul>
+          <li><strong>iPhone/iPad (Safari):</strong> Teilen-Symbol antippen, dann „Zum Home-Bildschirm“.</li>
+          <li><strong>Android (Chrome):</strong> Menü ⋮ antippen, dann „App installieren“ oder „Zum Startbildschirm hinzufügen“.</li>
+        </ul>
       </section>
     </main>
 
