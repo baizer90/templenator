@@ -21,6 +21,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.prose, .site-footer { overflow-wrap: anywhere; }
 html, body { margin: 0; background: var(--white); color: var(--text); }
 a { color: var(--red); }
 img, canvas { max-width: 100%; }
@@ -42,8 +43,8 @@ img, canvas { max-width: 100%; }
   text-decoration: none;
   line-height: 1;
 }
-.brand::first-letter { color: var(--red); }
-.brand .bang { color: var(--red); }
+.brand { display: block; }
+.brand img { display: block; width: clamp(150px, 38vw, 320px); height: auto; }
 .menu-toggle {
   width: 48px;
   height: 48px;
@@ -82,7 +83,8 @@ img, canvas { max-width: 100%; }
 /* ---------- Inhalt ---------- */
 main, .site-footer { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
 h1, h2, summary { color: var(--red); font-weight: 700; letter-spacing: -0.01em; }
-h1 { font-size: clamp(1.7rem, 5vw, 2.4rem); line-height: 1.2; margin: 24px 0 12px; }
+h1 { font-size: clamp(2.2rem, 8vw, 3.6rem); line-height: 1.05; margin: 24px 0 4px; letter-spacing: -0.03em; }
+.lead { color: var(--red); font-weight: 700; font-size: clamp(1.2rem, 3.6vw, 1.6rem); margin: 0 0 12px; }
 h2 { font-size: 1.4rem; margin: 32px 0 8px; }
 .intro p { max-width: 760px; }
 .hint { color: var(--muted); font-size: 0.9rem; }
