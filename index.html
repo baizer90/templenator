@@ -87,8 +87,16 @@
 
           <details open>
             <summary>4. Größe und Stege</summary>
+            <label>Zielgröße
+              <select id="format">
+                <option value="eigen" selected>Eigene Breite</option>
+                <option value="A3">A3 (29,7 × 42 cm)</option>
+                <option value="A2">A2 (42 × 59,4 cm)</option>
+                <option value="A1">A1 (59,4 × 84,1 cm)</option>
+                <option value="A0">A0 (84,1 × 118,9 cm)</option>
+              </select></label>
             <label>Breite des Motivs in cm
-              <input id="widthCm" type="number" min="5" max="500" step="1" value="40" inputmode="numeric" /></label>
+              <input id="widthCm" type="number" min="5" max="500" step="0.1" value="40" inputmode="numeric" /></label>
             <label class="check"><input id="bridges" type="checkbox" checked /> Stege automatisch setzen</label>
             <label>Stegbreite in mm <output data-for="bridgeMm"></output>
               <input id="bridgeMm" type="range" min="1" max="10" step="0.5" value="3" /></label>
@@ -100,7 +108,11 @@
             <summary>5. Herunterladen</summary>
             <label>Papier
               <select id="paper"><option value="A4" selected>A4</option><option value="A3">A3</option></select></label>
+            <label class="check"><input id="glueEdge" type="checkbox" checked /> Klebekante (Blätter überlappen 8 mm)</label>
+            <label class="check"><input id="cropMarks" type="checkbox" checked /> Schnittmarken</label>
+            <label class="check"><input id="outline" type="checkbox" /> Nur Umrisse drucken (spart Tinte)</label>
             <p class="hint" id="pageInfo"></p>
+            <p class="hint" id="saveInfo" hidden></p>
             <button id="pdf" type="button" class="btn btn-red btn-block">PDF zum Drucken (alle Schablonen)</button>
             <div id="downloads"></div>
             <button id="newImage" type="button" class="btn btn-ghost btn-block">Anderes Foto</button>
@@ -130,10 +142,10 @@
         <ol>
           <li>Foto laden und den Ausschnitt wählen.</li>
           <li>Helligkeit, Kontrast und Anzahl der Tonstufen einstellen, bis dir das Ergebnis gefällt.</li>
-          <li>Motivbreite eingeben und das PDF auf A4 oder A3 drucken, mit 100 % (nicht „An Seite anpassen“).</li>
-          <li>Blätter an den gestrichelten Linien überlappen, zusammenkleben und die schwarzen Flächen ausschneiden.</li>
+          <li>Zielgröße (bis A0) oder Motivbreite wählen und das PDF auf A4 oder A3 drucken, mit 100 % (nicht „An Seite anpassen“).</li>
+          <li>Blätter nach dem Lageplan auf dem Deckblatt an den gestrichelten Linien überlappen und zusammenkleben. Erst danach die schwarzen Flächen ausschneiden, dann bleiben Stege an den Blattkanten ganz.</li>
           <li>Zuerst die ganze Fläche im hellsten Ton sprühen, dann Schablone 1, 2 … immer dunkler. Jede Schablone an
-            den Passermarken in den Ecken ausrichten.</li>
+            den Passermarken im Rahmen ausrichten.</li>
         </ol>
         <p>Für Schneideplotter und Laser gibt es jede Schablone auch als SVG in echter Größe.</p>
         <p><strong>Tipp für Gesichter:</strong> Wähle oben „Porträt“. Das streckt die Tonwerte, glättet Hautflächen

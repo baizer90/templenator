@@ -3,7 +3,7 @@
 import { autoThresholds, blur, despeckle, findIslands, quantize, stencilMasks, stretch, toGray, type Gray } from './core/stencil';
 import { addBridges } from './core/bridges';
 import { vectorize } from './core/vector';
-import { buildPdf, buildSvg, type Paper, type SheetVector } from './core/pdf';
+import { buildPdf, buildSvg, type PdfOptions, type SheetVector } from './core/pdf';
 
 export interface ProcessParams {
   brightness: number;
@@ -22,7 +22,7 @@ export interface ProcessParams {
 export type Request =
   | { type: 'image'; id: number; data: Uint8ClampedArray; width: number; height: number }
   | { type: 'process'; id: number; params: ProcessParams }
-  | { type: 'pdf'; id: number; paper: Paper; widthMm: number }
+  | { type: 'pdf'; id: number; widthMm: number; options: PdfOptions }
   | { type: 'svg'; id: number; index: number; widthMm: number };
 
 export interface ProcessResult {
@@ -70,7 +70,7 @@ ctx.onmessage = async (e) => {
       ctx.postMessage(res, transfer as ArrayBuffer[]);
     } else if (msg.type === 'pdf') {
       const sheets = vectorSheets();
-      const bytes = await buildPdf(sheets, source!.width, source!.height, msg.widthMm, msg.paper);
+      const bytes = await buildPdf(sheets, source!.width, source!.height, msg.widthMm, msg.options);
       ctx.postMessage({ type: 'pdf', id: msg.id, bytes }, [bytes.buffer as ArrayBuffer]);
     } else if (msg.type === 'svg') {
       const sheets = vectorSheets([msg.index]);
