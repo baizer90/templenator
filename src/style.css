@@ -204,3 +204,7 @@ body.legal .prose p, body.legal .prose li { max-width: 760px; }
 .gallery figcaption strong { color: var(--text); }
 .gallery .empty { grid-column: 1 / -1; border: 3px dashed var(--black); padding: 32px 16px; text-align: center; margin: 0; }
 .submit .btn { text-decoration: none; }
+
+/* Eingebettet in der abatehate.art-App: eigenes Logo und Menü ausblenden */
+.eingebettet .site-header,
+.eingebettet .site-nav { display: none !important; }
