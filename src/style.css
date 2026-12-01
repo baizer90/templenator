@@ -208,3 +208,19 @@ body.legal .prose p, body.legal .prose li { max-width: 760px; }
 /* Eingebettet in der abatehate.art-App: eigenes Logo und Menü ausblenden */
 .eingebettet .site-header,
 .eingebettet .site-nav { display: none !important; }
+
+/* Zielgröße und Druckseiten-Vorschau (Kacheldruck) */
+.field-title { font-weight: 700; margin: 12px 0 6px; }
+.formats { grid-template-columns: repeat(5, 1fr); }
+.kachel-galerie-titel { font-weight: 700; margin: 16px 0 4px; }
+.kachel-galerie-raster { display: grid; gap: 6px; margin: 6px 0 12px; max-width: 720px; }
+.kachel-seite { display: block; padding: 0; border: 1px solid var(--line); background: var(--white); cursor: zoom-in; border-radius: 0; font: inherit; }
+.kachel-seite:hover { outline: 2px solid var(--red); }
+.kachel-seite canvas { display: block; width: 100%; height: auto; }
+.kachel-seite span { display: block; font-size: 0.8rem; font-weight: 700; padding: 2px 0; }
+.kachel-gross { border: 2px solid var(--black); border-radius: 0; padding: 12px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); background: var(--white); }
+.kachel-gross::backdrop { background: rgba(0, 0, 0, 0.6); }
+.kachel-gross canvas { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); margin: 8px auto; }
+.kachel-gross-kopf, .kachel-gross-fuss { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.kachel-gross button { font: inherit; background: var(--white); border: 2px solid var(--black); border-radius: 0; padding: 6px 10px; cursor: pointer; }
+.kachel-gross button:hover { background: var(--red); border-color: var(--red); color: var(--white); }

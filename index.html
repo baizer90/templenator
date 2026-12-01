@@ -30,7 +30,7 @@
         <p class="lead">Foto rein. Schablonen raus.</p>
         <p>
           Templenator zerlegt dein Foto in mehrere Sprühschablonen, mit Stegen, Passermarken und Druckvorlagen
-          auf A4 oder A3. <strong>Alles bleibt auf deinem Gerät</strong>, nichts wird hochgeladen.
+          auf A4 oder A3, groß bis DIN A0. <strong>Alles bleibt auf deinem Gerät</strong>, nichts wird hochgeladen.
         </p>
       </section>
 
@@ -87,14 +87,14 @@
 
           <details open>
             <summary>4. Größe und Stege</summary>
-            <label>Zielgröße
-              <select id="format">
-                <option value="eigen" selected>Eigene Breite</option>
-                <option value="A3">A3 (29,7 × 42 cm)</option>
-                <option value="A2">A2 (42 × 59,4 cm)</option>
-                <option value="A1">A1 (59,4 × 84,1 cm)</option>
-                <option value="A0">A0 (84,1 × 118,9 cm)</option>
-              </select></label>
+            <p class="field-title">Zielgröße (DIN)</p>
+            <div class="presets formats" role="group" aria-label="Zielgröße">
+              <button type="button" class="btn" data-format="A3" aria-pressed="false">A3</button>
+              <button type="button" class="btn" data-format="A2" aria-pressed="false">A2</button>
+              <button type="button" class="btn" data-format="A1" aria-pressed="false">A1</button>
+              <button type="button" class="btn" data-format="A0" aria-pressed="false">A0</button>
+              <button type="button" class="btn" data-format="eigen" aria-pressed="true">Eigene</button>
+            </div>
             <label>Breite des Motivs in cm
               <input id="widthCm" type="number" min="5" max="500" step="0.1" value="40" inputmode="numeric" /></label>
             <label class="check"><input id="bridges" type="checkbox" checked /> Stege automatisch setzen</label>
@@ -105,7 +105,7 @@
           </details>
 
           <details open>
-            <summary>5. Herunterladen</summary>
+            <summary>5. Groß drucken und herunterladen</summary>
             <label>Papier
               <select id="paper"><option value="A4" selected>A4</option><option value="A3">A3</option></select></label>
             <label class="check"><input id="glueEdge" type="checkbox" checked /> Klebekante (Blätter überlappen 8 mm)</label>
@@ -113,7 +113,8 @@
             <label class="check"><input id="outline" type="checkbox" /> Nur Umrisse drucken (spart Tinte)</label>
             <p class="hint" id="pageInfo"></p>
             <p class="hint" id="saveInfo" hidden></p>
-            <button id="pdf" type="button" class="btn btn-red btn-block">PDF zum Drucken (alle Schablonen)</button>
+            <button id="pdf" type="button" class="btn btn-red btn-block">PDF herunterladen (alle Druckseiten)</button>
+            <a class="btn btn-ghost btn-block" href="#printPages">Vorschau der Druckseiten ansehen</a>
             <div id="downloads"></div>
             <button id="newImage" type="button" class="btn btn-ghost btn-block">Anderes Foto</button>
           </details>
@@ -134,6 +135,9 @@
           <p class="legend"><span class="swatch cut"></span> ausschneiden <span class="swatch bridge"></span> Steg
             <span class="swatch island"></span> fällt heraus</p>
           <div id="sheets" class="sheets"></div>
+          <h2 id="printPages">Druckseiten</h2>
+          <p class="hint" id="printHint">So kommen die Blätter aus dem Drucker, angeordnet wie beim Zusammenkleben. Antippen zeigt ein Blatt groß.</p>
+          <div id="pages"></div>
         </section>
       </section>
 
