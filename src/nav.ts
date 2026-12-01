@@ -1,5 +1,18 @@
 import './style.css';
 
+// Läuft der Templenator eingebettet in der abatehate.art-App (als Stencla)?
+// Dann zeigt die App schon Logo und Menü, deshalb blenden wir unsere hier aus.
+try {
+  if (window.self !== window.top) document.documentElement.classList.add('eingebettet');
+} catch {
+  document.documentElement.classList.add('eingebettet');
+}
+// In der App heißt das Werkzeug "Stencla" (intern bleibt es der Templenator).
+if (document.documentElement.classList.contains('eingebettet')) {
+  const titel = document.querySelector('.intro h1');
+  if (titel) titel.textContent = 'Stencla';
+}
+
 // Ausklappbares Menü (Hamburger), auf allen Seiten gleich.
 const toggle = document.querySelector<HTMLButtonElement>('.menu-toggle');
 const nav = document.getElementById('site-nav');
