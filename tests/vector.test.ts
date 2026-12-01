@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { traceMask, vectorize, toPathData } from '../src/core/vector';
-import { planLayout, sheetSizeMm, buildSvg } from '../src/core/pdf';
+import { sheetSizeMm, buildSvg, buildPdf } from '../src/core/pdf';
+import { planeKacheln, registrationPoints, FRAME_MM } from '../src/core/layout';
+import { PDFDocument } from 'pdf-lib';
 
 describe('traceMask', () => {
   it('findet ein Quadrat als einen Umriss', () => {
@@ -36,14 +38,37 @@ describe('Export', () => {
 
   it('plant Kacheln: 40 cm breites Motiv braucht mehrere A4-Blätter', () => {
     const [w, h] = sheetSizeMm(1000, 1250, 400);
-    const a4 = planLayout(w, h, 'A4');
-    const a3 = planLayout(w, h, 'A3');
-    expect(a4.pages).toBeGreaterThan(a3.pages);
-    expect(a4.pages).toBeGreaterThanOrEqual(6);
+    const a4 = planeKacheln(w, h, { papier: 'A4' });
+    const a3 = planeKacheln(w, h, { papier: 'A3' });
+    expect(a4.blaetter).toBeGreaterThan(a3.blaetter);
+    expect(a4.blaetter).toBeGreaterThanOrEqual(6);
   });
 
   it('kleines Motiv passt auf ein Blatt', () => {
     const [w, h] = sheetSizeMm(100, 100, 150);
-    expect(planLayout(w, h, 'A4').pages).toBe(1);
+    expect(planeKacheln(w, h, { papier: 'A4' }).blaetter).toBe(1);
+  });
+
+  it('setzt bei großen Schablonen zusätzliche Passermarken am Rahmen', () => {
+    expect(registrationPoints(200, 250)).toHaveLength(4);
+    const gross = registrationPoints(841, 1189);
+    expect(gross.length).toBeGreaterThan(4);
+    // alle Marken liegen im Rahmen
+    for (const [x, y] of gross) {
+      const amRand = x === FRAME_MM / 2 || y === FRAME_MM / 2 || Math.abs(x - (841 - FRAME_MM / 2)) < 1e-9 || Math.abs(y - (1189 - FRAME_MM / 2)) < 1e-9;
+      expect(amRand).toBe(true);
+    }
+  });
+
+  it('PDF: Deckblatt plus alle Blätter jeder Schablone', async () => {
+    const m = new Uint8Array(100);
+    for (let i = 30; i < 70; i++) m[i] = 1;
+    const polys = vectorize(m, 10, 10);
+    const sheets = [1, 2].map((index) => ({ polys, index, total: 2 }));
+    const [w, h] = sheetSizeMm(10, 10, 500);
+    const plan = planeKacheln(w, h, { papier: 'A4' });
+    const bytes = await buildPdf(sheets, 10, 10, 500, { paper: 'A4', outline: true });
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBe(1 + 2 * plan.blaetter);
   });
 });

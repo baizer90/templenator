@@ -1,6 +1,6 @@
 import { previewTones } from './core/stencil';
 import { downloadBlob, renderSheet } from './core/export';
-import { planLayout, sheetSizeMm, type Paper } from './core/layout';
+import { FRAME_MM, aufFormat, planeKacheln, sheetSizeMm, sparVorschlag, type Papier, type Zielformat } from './core/layout';
 import type { ProcessParams, ProcessResult } from './worker';
 
 // Am Handy kleiner rechnen, damit alles flüssig bleibt.
@@ -20,6 +20,7 @@ const downloadsEl = $('downloads');
 const orderEl = $('order');
 const busyEl = $('busy');
 const pageInfo = $('pageInfo');
+const saveInfo = $('saveInfo');
 const pdfBtn = $<HTMLButtonElement>('pdf');
 
 const inputs = {
@@ -32,6 +33,10 @@ const inputs = {
   bridges: $<HTMLInputElement>('bridges'),
   bridgeMm: $<HTMLInputElement>('bridgeMm'),
   paper: $<HTMLSelectElement>('paper'),
+  format: $<HTMLSelectElement>('format'),
+  glueEdge: $<HTMLInputElement>('glueEdge'),
+  cropMarks: $<HTMLInputElement>('cropMarks'),
+  outline: $<HTMLInputElement>('outline'),
   autoLevels: $<HTMLInputElement>('autoLevels'),
 };
 
@@ -244,6 +249,7 @@ async function run() {
   busyEl.hidden = false;
   do {
     again = false;
+    syncFormatWidth();
     const p = params();
     const res = await ask<ProcessResult>({ type: 'process', params: p });
     if (res.type !== 'process') break;
@@ -390,12 +396,38 @@ function thumbnail(mask: Uint8Array, bridge: Uint8Array, islands: Uint8Array, w:
 function updatePageInfo() {
   if (!result) return;
   const [tw, th] = sheetSizeMm(result.width, result.height, widthMm());
-  const layout = planLayout(tw, th, inputs.paper.value as Paper);
+  const opt = { papier: inputs.paper.value as Papier, klebekante: inputs.glueEdge.checked };
+  const plan = planeKacheln(tw, th, opt);
   const n = result.masks.length;
+  const cm = (mm: number) => (mm / 10).toFixed(1).replace('.', ',').replace(',0', '');
   pageInfo.textContent =
-    `Motiv ${(widthMm() / 10).toFixed(0)} × ${((widthMm() * result.height) / result.width / 10).toFixed(0)} cm. ` +
-    `Pro Schablone ${layout.pages} ${layout.pages === 1 ? 'Blatt' : 'Blätter'} ${layout.paper} ` +
-    `${layout.landscape ? 'quer' : 'hoch'}, insgesamt ${layout.pages * n + 1} Seiten mit Anleitung.`;
+    `Motiv ${cm(widthMm())} × ${cm((widthMm() * result.height) / result.width)} cm. ` +
+    `Pro Schablone ${plan.blaetter} ${plan.blaetter === 1 ? 'Blatt' : 'Blätter'} ${plan.papier} ` +
+    `${plan.quer ? 'quer' : 'hoch'} (${plan.spalten} × ${plan.zeilen}), insgesamt ${plan.blaetter * n + 1} Seiten mit Deckblatt.` +
+    (inputs.glueEdge.checked ? '' : ' Tipp: Mit Klebekante halten Stege an den Blattkanten besser.');
+  // Blätter sparen: Liegt das Motiv knapp über einer Blattgrenze, reicht oft ein etwas kleineres Motiv.
+  const spar = sparVorschlag(tw, th, opt, FRAME_MM);
+  if (spar) {
+    const neueBreite = Math.floor((spar.plan.gesamtMm[0] - 2 * FRAME_MM)) / 10;
+    saveInfo.hidden = false;
+    saveInfo.innerHTML = `Tipp: Mit ${cm(neueBreite * 10)} cm Breite reichen ${spar.plan.blaetter} statt ${plan.blaetter} Blätter pro Schablone. <button type="button" class="btn btn-ghost" id="saveSheets">Blätter sparen</button>`;
+    $('saveSheets').addEventListener('click', () => {
+      inputs.widthCm.value = String(neueBreite);
+      inputs.format.value = 'eigen';
+      run();
+    });
+  } else saveInfo.hidden = true;
+}
+
+/** Zielgröße gewählt: Motivbreite so setzen, dass Motiv + Rahmen in das Format passen. */
+function syncFormatWidth() {
+  if (!current || inputs.format.value === 'eigen') return;
+  const [b] = aufFormat(current.width, current.height, inputs.format.value as Zielformat, FRAME_MM);
+  inputs.widthCm.value = String(Math.floor(b) / 10);
+}
+function applyFormat() {
+  syncFormatWidth();
+  run();
 }
 
 // ---------- Export ----------
@@ -408,8 +440,13 @@ async function downloadPdf() {
   try {
     const res = await ask<{ type: string; bytes: Uint8Array }>({
       type: 'pdf',
-      paper: inputs.paper.value,
       widthMm: widthMm(),
+      options: {
+        paper: inputs.paper.value,
+        glueEdge: inputs.glueEdge.checked,
+        cropMarks: inputs.cropMarks.checked,
+        outline: inputs.outline.checked,
+      },
     });
     if (res.type === 'pdf') {
       downloadBlob(new Blob([res.bytes as BlobPart], { type: 'application/pdf' }), 'templenator-schablonen.pdf');
@@ -479,7 +516,12 @@ document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => {
     run();
   });
 });
-inputs.widthCm.addEventListener('change', run);
+inputs.widthCm.addEventListener('change', () => {
+  inputs.format.value = 'eigen';
+  run();
+});
+inputs.format.addEventListener('change', applyFormat);
+inputs.glueEdge.addEventListener('change', updatePageInfo);
 inputs.levels.addEventListener('input', () => {
   thresholds = null;
   run();

@@ -1,23 +1,13 @@
 // Seitenaufteilung (ohne PDF-Bibliothek, damit die App schnell lädt).
+// Die eigentliche Kachel-Rechnung steckt im gemeinsamen Baustein ./kacheldruck
+// (dieselbe Datei nutzt Rastara in der abatehate-App).
 
-export type Paper = 'A4' | 'A3';
-export const PAPER_MM: Record<Paper, [number, number]> = { A4: [210, 297], A3: [297, 420] };
+export { planeKacheln, sparVorschlag, aufFormat, type KachelPlan, type Papier, type Zielformat } from './kacheldruck/plan';
+
 export const MM = 72 / 25.4; // PDF-Punkte pro Millimeter
 
 /** Rand um das Motiv mit den Passermarken, in mm. */
 export const FRAME_MM = 15;
-/** Nicht bedruckbarer Rand der meisten Drucker, in mm. */
-export const PRINT_MARGIN_MM = 8;
-/** Überlappung zwischen Kacheln, in mm. */
-export const OVERLAP_MM = 10;
-
-export interface Layout {
-  paper: Paper;
-  landscape: boolean;
-  cols: number;
-  rows: number;
-  pages: number;
-}
 
 /** Größe des Bogens (Motiv + Rahmen) in mm. */
 export function sheetSizeMm(imgW: number, imgH: number, widthMm: number): [number, number] {
@@ -25,18 +15,22 @@ export function sheetSizeMm(imgW: number, imgH: number, widthMm: number): [numbe
   return [widthMm + 2 * FRAME_MM, heightMm + 2 * FRAME_MM];
 }
 
-/** Hoch- oder Querformat wählen, je nachdem, was weniger Seiten braucht. */
-export function planLayout(totalW: number, totalH: number, paper: Paper): Layout {
-  const option = (landscape: boolean): Layout => {
-    const [pw, ph] = landscape ? [PAPER_MM[paper][1], PAPER_MM[paper][0]] : PAPER_MM[paper];
-    const uw = pw - 2 * PRINT_MARGIN_MM;
-    const uh = ph - 2 * PRINT_MARGIN_MM;
-    const cols = totalW <= uw ? 1 : Math.ceil((totalW - OVERLAP_MM) / (uw - OVERLAP_MM));
-    const rows = totalH <= uh ? 1 : Math.ceil((totalH - OVERLAP_MM) / (uh - OVERLAP_MM));
-    return { paper, landscape, cols, rows, pages: cols * rows };
+/**
+ * Wo die Passermarken sitzen (Mitte des Rahmens, in mm).
+ * An allen vier Ecken und bei großen Schablonen zusätzlich etwa alle 25 cm am Rand.
+ * Jede Schablone hat sie an genau derselben Stelle: So lassen sich auch große,
+ * zusammengeklebte Schablonen genau übereinanderlegen.
+ */
+export function registrationPoints(totalW: number, totalH: number, abstandMm = 250): [number, number][] {
+  const c = FRAME_MM / 2;
+  const teile = (laenge: number) => {
+    const n = Math.max(1, Math.ceil((laenge - 2 * c) / abstandMm));
+    return Array.from({ length: n + 1 }, (_, i) => c + ((laenge - 2 * c) * i) / n);
   };
-  const a = option(false);
-  const b = option(true);
-  return b.pages < a.pages ? b : a;
+  const xs = teile(totalW);
+  const ys = teile(totalH);
+  const pts: [number, number][] = [];
+  for (const x of xs) pts.push([x, c], [x, totalH - c]);
+  for (const y of ys.slice(1, -1)) pts.push([c, y], [totalW - c, y]);
+  return pts;
 }
-
