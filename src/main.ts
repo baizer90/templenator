@@ -1,6 +1,7 @@
 import { previewTones } from './core/stencil';
 import { downloadBlob, renderSheet } from './core/export';
-import { FRAME_MM, aufFormat, planeKacheln, sheetSizeMm, sparVorschlag, type Papier, type Zielformat } from './core/layout';
+import { seitenGalerie } from './core/kacheldruck/vorschau';
+import { FRAME_MM, registrationPoints, aufFormat, planeKacheln, sheetSizeMm, sparVorschlag, type Papier, type Zielformat } from './core/layout';
 import type { ProcessParams, ProcessResult } from './worker';
 
 // Am Handy kleiner rechnen, damit alles flüssig bleibt.
@@ -21,6 +22,13 @@ const orderEl = $('order');
 const busyEl = $('busy');
 const pageInfo = $('pageInfo');
 const saveInfo = $('saveInfo');
+const pagesEl = $('pages');
+let format: Zielformat | 'eigen' = 'eigen';
+const formatButtons = document.querySelectorAll<HTMLButtonElement>('[data-format]');
+function setFormat(f: Zielformat | 'eigen') {
+  format = f;
+  formatButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.format === f)));
+}
 const pdfBtn = $<HTMLButtonElement>('pdf');
 
 const inputs = {
@@ -33,7 +41,6 @@ const inputs = {
   bridges: $<HTMLInputElement>('bridges'),
   bridgeMm: $<HTMLInputElement>('bridgeMm'),
   paper: $<HTMLSelectElement>('paper'),
-  format: $<HTMLSelectElement>('format'),
   glueEdge: $<HTMLInputElement>('glueEdge'),
   cropMarks: $<HTMLInputElement>('cropMarks'),
   outline: $<HTMLInputElement>('outline'),
@@ -413,16 +420,61 @@ function updatePageInfo() {
     saveInfo.innerHTML = `Tipp: Mit ${cm(neueBreite * 10)} cm Breite reichen ${spar.plan.blaetter} statt ${plan.blaetter} Blätter pro Schablone. <button type="button" class="btn btn-ghost" id="saveSheets">Blätter sparen</button>`;
     $('saveSheets').addEventListener('click', () => {
       inputs.widthCm.value = String(neueBreite);
-      inputs.format.value = 'eigen';
+      setFormat('eigen');
       run();
     });
   } else saveInfo.hidden = true;
+  drawPrintPages(plan);
+}
+
+// Druckseiten-Vorschau: jede Schablone als Bild in Bildgröße, einmal pro Ergebnis
+let maskCanvases: HTMLCanvasElement[] = [];
+let maskSource: ProcessResult | null = null;
+function drawPrintPages(plan: ReturnType<typeof planeKacheln>) {
+  if (!result) return;
+  if (maskSource !== result) {
+    maskSource = result;
+    maskCanvases = result.masks.map((mask) => {
+      const c = document.createElement('canvas');
+      c.width = result!.width;
+      c.height = result!.height;
+      const cx = c.getContext('2d')!;
+      const img = cx.createImageData(c.width, c.height);
+      for (let i = 0; i < mask.length; i++) if (mask[i]) img.data[i * 4 + 3] = 255; // schwarz = ausschneiden
+      cx.putImageData(img, 0, 0);
+      return c;
+    });
+  }
+  const wMm = widthMm();
+  const hMm = (wMm * result.height) / result.width;
+  const [tw, th] = sheetSizeMm(result.width, result.height, wMm);
+  const marks = registrationPoints(tw, th);
+  const n = maskCanvases.length;
+  seitenGalerie(
+    pagesEl,
+    plan,
+    (ctx, d) => {
+      ctx.drawImage(maskCanvases[d], FRAME_MM, FRAME_MM, wMm, hMm);
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 0.5;
+      for (const [x, y] of marks) {
+        ctx.beginPath();
+        ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+        ctx.moveTo(x - 6, y);
+        ctx.lineTo(x + 6, y);
+        ctx.moveTo(x, y - 6);
+        ctx.lineTo(x, y + 6);
+        ctx.stroke();
+      }
+    },
+    { durchgaenge: n, durchgangName: (i) => `Schablone ${i + 1} von ${n}` },
+  );
 }
 
 /** Zielgröße gewählt: Motivbreite so setzen, dass Motiv + Rahmen in das Format passen. */
 function syncFormatWidth() {
-  if (!current || inputs.format.value === 'eigen') return;
-  const [b] = aufFormat(current.width, current.height, inputs.format.value as Zielformat, FRAME_MM);
+  if (!current || format === 'eigen') return;
+  const [b] = aufFormat(current.width, current.height, format, FRAME_MM);
   inputs.widthCm.value = String(Math.floor(b) / 10);
 }
 function applyFormat() {
@@ -517,10 +569,15 @@ document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => {
   });
 });
 inputs.widthCm.addEventListener('change', () => {
-  inputs.format.value = 'eigen';
+  setFormat('eigen');
   run();
 });
-inputs.format.addEventListener('change', applyFormat);
+formatButtons.forEach((b) =>
+  b.addEventListener('click', () => {
+    setFormat(b.dataset.format as Zielformat | 'eigen');
+    applyFormat();
+  }),
+);
 inputs.glueEdge.addEventListener('change', updatePageInfo);
 inputs.levels.addEventListener('input', () => {
   thresholds = null;
