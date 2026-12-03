@@ -237,7 +237,7 @@ body.legal .prose p, body.legal .prose li { max-width: 760px; }
 
 /* Zielgröße und Druckseiten-Vorschau (Kacheldruck) */
 .field-title { font-weight: 700; margin: 12px 0 6px; }
-.formats { grid-template-columns: repeat(5, 1fr); }
+.formats { grid-template-columns: repeat(6, 1fr); }
 .kachel-galerie-titel { font-weight: 700; margin: 16px 0 4px; }
 .kachel-galerie-raster { display: grid; gap: 6px; margin: 6px 0 12px; max-width: 720px; }
 .kachel-seite { display: block; padding: 0; border: 1px solid var(--line); background: var(--white); cursor: zoom-in; border-radius: 0; font: inherit; }
