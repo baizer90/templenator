@@ -2,8 +2,9 @@ import { schritteAnbinden } from './schritte';
 import { previewTones } from './core/stencil';
 import { downloadBlob, renderSheet } from './core/export';
 import { seitenGalerie } from './core/kacheldruck/vorschau';
-import { FRAME_MM, registrationPoints, aufFormat, planeKacheln, sheetSizeMm, sparVorschlag, type Papier, type Zielformat } from './core/layout';
+import { FRAME_MM, registrationPoints, formatBreiteMm, planeKacheln, sheetSizeMm, sparVorschlag, type Papier, type Zielformat } from './core/layout';
 import type { ProcessParams, ProcessResult } from './worker';
+import { bruckeAnbinden, eingebettet, type Stand } from './app-bruecke';
 
 // Am Handy kleiner rechnen, damit alles flüssig bleibt.
 const SMALL_DEVICE =
@@ -84,6 +85,11 @@ let view: 'result' | 'original' = 'result';
 function loadFile(file: File) {
   if (!file.type.startsWith('image/')) return;
   const url = URL.createObjectURL(file);
+  bildLaden(url, () => URL.revokeObjectURL(url));
+}
+
+/** Bild öffnen (Datei oder gespeicherter Stand). "danach" kann Ausschnitt und Regler wiederherstellen. */
+function bildLaden(url: string, aufraeumen?: () => void, danach?: () => void) {
   const img = new Image();
   img.onload = () => {
     const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
@@ -94,13 +100,14 @@ function loadFile(file: File) {
     c.height = h;
     const ctx = c.getContext('2d')!;
     ctx.drawImage(img, 0, 0, w, h);
-    URL.revokeObjectURL(url);
+    aufraeumen?.();
     original = ctx.getImageData(0, 0, w, h);
     crop = null;
     thresholds = null;
     start.hidden = true;
     editor.hidden = false;
-    applyCrop();
+    if (danach) danach();
+    else applyCrop();
   };
   img.onerror = () => alert('Dieses Bild konnte nicht geöffnet werden.');
   img.src = url;
@@ -125,7 +132,7 @@ $('newImage').addEventListener('click', () => {
 
 // ---------- Zuschneiden ----------
 
-async function applyCrop() {
+async function applyCrop(grenzenBehalten: number[] | null = null) {
   if (!original) return;
   const r = crop ?? { x: 0, y: 0, w: original.width, h: original.height };
   const c = document.createElement('canvas');
@@ -140,7 +147,8 @@ async function applyCrop() {
   current = octx.getImageData(0, 0, r.w, r.h);
   const copy = new Uint8ClampedArray(current.data);
   await ask({ type: 'image', data: copy, width: r.w, height: r.h }, [copy.buffer]);
-  thresholds = null;
+  thresholds = grenzenBehalten;
+  if (grenzenBehalten) buildThresholdSliders();
   run();
 }
 
@@ -475,8 +483,7 @@ function drawPrintPages(plan: ReturnType<typeof planeKacheln>) {
 /** Zielgröße gewählt: Motivbreite so setzen, dass Motiv + Rahmen in das Format passen. */
 function syncFormatWidth() {
   if (!current || format === 'eigen') return;
-  const [b] = aufFormat(current.width, current.height, format, FRAME_MM);
-  inputs.widthCm.value = String(Math.floor(b) / 10);
+  inputs.widthCm.value = String(formatBreiteMm(current.width, current.height, format) / 10);
 }
 function applyFormat() {
   syncFormatWidth();
@@ -598,3 +605,84 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => {
 
 // Schritte als Reiter am Handy (src/schritte.ts)
 schritteAnbinden();
+
+// ---------- Im Atelier der App speichern (nur eingebettet als Stencla) ----------
+
+/** Regler und Schalter, die zum Stand gehören (ohne Papier-Optionen, die sind Geschmack). */
+const STAND_FELDER = Object.keys(inputs) as (keyof typeof inputs)[];
+
+function standHolen(): { stand: Stand; vorschau: string } | null {
+  if (!original || !current || !result) return null;
+  const c = document.createElement('canvas');
+  c.width = original.width;
+  c.height = original.height;
+  c.getContext('2d')!.putImageData(original, 0, 0);
+  const einstellungen: Stand['einstellungen'] = {};
+  for (const k of STAND_FELDER) {
+    const el = inputs[k];
+    einstellungen[k] = el instanceof HTMLInputElement && el.type === 'checkbox' ? el.checked : el.value;
+  }
+  return {
+    stand: {
+      version: 1,
+      bild: c.toDataURL('image/jpeg', 0.85),
+      ausschnitt: crop
+        ? { x: crop.x / original.width, y: crop.y / original.height, w: crop.w / original.width, h: crop.h / original.height }
+        : null,
+      grenzen: thresholds ? [...thresholds] : null,
+      format,
+      einstellungen,
+    },
+    vorschau: ergebnisBild(),
+  };
+}
+
+/** Vorschau fürs Atelier: das gesprühte Ergebnis, höchstens 900 px breit. */
+function ergebnisBild(): string {
+  const r = result!;
+  const tones = previewTones(r.levelCount);
+  const voll = document.createElement('canvas');
+  voll.width = r.width;
+  voll.height = r.height;
+  const vctx = voll.getContext('2d')!;
+  const img = vctx.createImageData(r.width, r.height);
+  for (let i = 0; i < r.sprayed.length; i++) {
+    const v = tones[r.sprayed[i]];
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
+  vctx.putImageData(img, 0, 0);
+  const s = Math.min(1, 900 / Math.max(r.width, r.height));
+  const klein = document.createElement('canvas');
+  klein.width = Math.round(r.width * s);
+  klein.height = Math.round(r.height * s);
+  klein.getContext('2d')!.drawImage(voll, 0, 0, klein.width, klein.height);
+  return klein.toDataURL('image/jpeg', 0.85);
+}
+
+function standLaden(st: Stand) {
+  bildLaden(st.bild, undefined, () => {
+    for (const k of STAND_FELDER) {
+      const v = st.einstellungen?.[k];
+      if (v === undefined) continue;
+      const el = inputs[k];
+      if (el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = !!v;
+      else el.value = String(v);
+      el.dispatchEvent(new Event('sync'));
+    }
+    setFormat((st.format as Zielformat | 'eigen') || 'eigen');
+    const a = st.ausschnitt;
+    crop = a && original
+      ? { x: Math.round(a.x * original.width), y: Math.round(a.y * original.height), w: Math.round(a.w * original.width), h: Math.round(a.h * original.height) }
+      : null;
+    const grenzen = st.grenzen && st.grenzen.length === +inputs.levels.value - 1 ? st.grenzen : null;
+    applyCrop(grenzen);
+  });
+}
+
+const bruecke = bruckeAnbinden({ standHolen, standLaden });
+const atelierKnopf = document.getElementById('atelier');
+if (atelierKnopf && eingebettet) {
+  atelierKnopf.hidden = false;
+  atelierKnopf.addEventListener('click', () => bruecke.speichern());
+}

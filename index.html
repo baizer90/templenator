@@ -97,6 +97,7 @@
             <summary>4. Größe und Stege</summary>
             <p class="field-title">Zielgröße (DIN)</p>
             <div class="presets formats" role="group" aria-label="Zielgröße">
+              <button type="button" class="btn" data-format="A4" aria-pressed="false" title="Ein einzelnes Blatt">A4</button>
               <button type="button" class="btn" data-format="A3" aria-pressed="false">A3</button>
               <button type="button" class="btn" data-format="A2" aria-pressed="false">A2</button>
               <button type="button" class="btn" data-format="A1" aria-pressed="false">A1</button>
@@ -123,6 +124,8 @@
             <p class="hint" id="saveInfo" hidden></p>
             <button id="pdf" type="button" class="btn btn-red btn-block">PDF herunterladen (alle Druckseiten)</button>
             <a class="btn btn-ghost btn-block" href="#printPages">Vorschau der Druckseiten ansehen</a>
+            <!-- Nur in der abatehate.art-App (Stencla): Werk ins Atelier, später dort weitermachen -->
+            <button id="atelier" type="button" class="btn btn-red btn-block" hidden>Im Atelier speichern</button>
             <div id="downloads"></div>
             <button id="newImage" type="button" class="btn btn-ghost btn-block">Anderes Foto</button>
           </details>

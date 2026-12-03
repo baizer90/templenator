@@ -3,6 +3,7 @@
 // (dieselbe Datei nutzt Rastara in der abatehate-App).
 
 export { planeKacheln, sparVorschlag, aufFormat, type KachelPlan, type Papier, type Zielformat } from './kacheldruck/plan';
+import { aufFormat, RAND_MM, type Zielformat } from './kacheldruck/plan';
 
 export const MM = 72 / 25.4; // PDF-Punkte pro Millimeter
 
@@ -33,4 +34,14 @@ export function registrationPoints(totalW: number, totalH: number, abstandMm = 2
   for (const x of xs) pts.push([x, c], [x, totalH - c]);
   for (const y of ys.slice(1, -1)) pts.push([c, y], [totalW - c, y]);
   return pts;
+}
+
+/**
+ * Motivbreite in mm für eine Zielgröße. A4 heißt: alles auf genau ein Blatt (Andy, 03.12.2026).
+ * Dafür bleibt zusätzlich der Druckerrand frei, sonst bräuchte es zwei Blätter.
+ * Ab A3 wird gekachelt, dort zählt nur der Rahmen für die Passermarken.
+ */
+export function formatBreiteMm(bildB: number, bildH: number, format: Zielformat): number {
+  const rahmen = format === 'A4' ? FRAME_MM + RAND_MM : FRAME_MM;
+  return Math.floor(aufFormat(bildB, bildH, format, rahmen)[0]);
 }
