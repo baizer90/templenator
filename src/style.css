@@ -129,9 +129,35 @@ h2 { font-size: 1.4rem; margin: 32px 0 8px; }
 
 #editor { display: grid; grid-template-columns: 320px 1fr; gap: 32px; margin-top: 24px; }
 #editor[hidden] { display: none; }
+.schritte { display: none; }
+/* Handy und Tablet hochkant (Andy, 03.12.): wie Rastara in der App.
+   Oben steht das Bild und bleibt beim Scrollen sichtbar. Darunter die Schritte als Reiter,
+   immer nur einer offen. Schablonen und Druckseiten kommen erst danach. */
 @media (max-width: 860px) {
-  #editor { grid-template-columns: 1fr; }
-  .views { order: -1; }
+  #editor { display: flex; flex-direction: column; gap: 16px; }
+  .views { display: contents; }
+  .buehne {
+    order: 0; position: sticky; top: 0; z-index: 5; background: var(--white);
+    padding: 8px 0; border-bottom: 2px solid var(--black);
+  }
+  .buehne .tabs { margin-bottom: 6px; }
+  .buehne .tabs button { padding: 6px 14px; }
+  .stage { width: fit-content; max-width: 100%; margin: 0 auto; }
+  #preview { width: auto; max-width: 100%; max-height: 42vh; }
+  .controls { order: 1; }
+  .ergebnisse { order: 2; }
+  .schritte { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 8px; }
+  .schritte button {
+    font: inherit; font-size: 0.8rem; font-weight: 700; padding: 6px 2px; min-height: 44px;
+    border: 2px solid var(--black); border-radius: 0; background: var(--white); color: var(--black); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 0; line-height: 1.15;
+  }
+  .schritte button b { color: var(--red); font-size: 1rem; }
+  .schritte button[aria-selected='true'], .schritte button:hover { background: var(--red); color: var(--white); }
+  .schritte button[aria-selected='true'] b, .schritte button:hover b { color: var(--white); }
+  .controls details { border-top: 0; padding-top: 0; }
+  .controls details:not(.aktiv) { display: none; }
+  .controls details summary { display: none; }
 }
 
 .controls details { border-top: 3px solid var(--black); padding: 4px 0 16px; }
