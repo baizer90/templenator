@@ -45,6 +45,14 @@
 
       <section id="editor" hidden>
         <aside class="controls">
+          <!-- Schritte als Reiter (nur am Handy/Tablet hochkant): immer nur ein Schritt offen, das Bild bleibt oben sichtbar -->
+          <div class="schritte" role="tablist" aria-label="Schritte">
+            <button type="button" role="tab" data-schritt="0" aria-selected="true"><b>1</b> Ausschnitt</button>
+            <button type="button" role="tab" data-schritt="1" aria-selected="false"><b>2</b> Bild</button>
+            <button type="button" role="tab" data-schritt="2" aria-selected="false"><b>3</b> Ebenen</button>
+            <button type="button" role="tab" data-schritt="3" aria-selected="false"><b>4</b> Größe</button>
+            <button type="button" role="tab" data-schritt="4" aria-selected="false"><b>5</b> Druck</button>
+          </div>
           <details open>
             <summary>1. Zuschneiden</summary>
             <p class="hint" id="cropHint">Bildausschnitt im großen Bild mit Finger oder Maus aufziehen.</p>
@@ -121,23 +129,28 @@
         </aside>
 
         <section class="views">
-          <div class="tabs" role="tablist">
-            <button type="button" role="tab" data-view="result" aria-selected="true">Ergebnis</button>
-            <button type="button" role="tab" data-view="original" aria-selected="false">Original</button>
+          <!-- Bühne: Bild mit Ergebnis. Am Handy bleibt sie oben stehen, damit man jede Änderung sofort sieht (Andy, 03.12.). -->
+          <div class="buehne">
+            <div class="tabs" role="tablist">
+              <button type="button" role="tab" data-view="result" aria-selected="true">Ergebnis</button>
+              <button type="button" role="tab" data-view="original" aria-selected="false">Original</button>
+            </div>
+            <div class="stage">
+              <canvas id="preview"></canvas>
+              <canvas id="cropOverlay" hidden></canvas>
+              <div id="busy" class="busy" hidden>rechnet …</div>
+            </div>
           </div>
-          <div class="stage">
-            <canvas id="preview"></canvas>
-            <canvas id="cropOverlay" hidden></canvas>
-            <div id="busy" class="busy" hidden>rechnet …</div>
+          <div class="ergebnisse">
+            <p class="hint" id="order"></p>
+            <h2>Schablonen</h2>
+            <p class="legend"><span class="swatch cut"></span> ausschneiden <span class="swatch bridge"></span> Steg
+              <span class="swatch island"></span> fällt heraus</p>
+            <div id="sheets" class="sheets"></div>
+            <h2 id="printPages">Druckseiten</h2>
+            <p class="hint" id="printHint">So kommen die Blätter aus dem Drucker, angeordnet wie beim Zusammenkleben. Antippen zeigt ein Blatt groß.</p>
+            <div id="pages"></div>
           </div>
-          <p class="hint" id="order"></p>
-          <h2>Schablonen</h2>
-          <p class="legend"><span class="swatch cut"></span> ausschneiden <span class="swatch bridge"></span> Steg
-            <span class="swatch island"></span> fällt heraus</p>
-          <div id="sheets" class="sheets"></div>
-          <h2 id="printPages">Druckseiten</h2>
-          <p class="hint" id="printHint">So kommen die Blätter aus dem Drucker, angeordnet wie beim Zusammenkleben. Antippen zeigt ein Blatt groß.</p>
-          <div id="pages"></div>
         </section>
       </section>
 

@@ -1,3 +1,4 @@
+import { schritteAnbinden } from './schritte';
 import { previewTones } from './core/stencil';
 import { downloadBlob, renderSheet } from './core/export';
 import { seitenGalerie } from './core/kacheldruck/vorschau';
@@ -594,3 +595,6 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => {
     setView(b.dataset.view as typeof view);
   });
 });
+
+// Schritte als Reiter am Handy (src/schritte.ts)
+schritteAnbinden();
